@@ -17,7 +17,7 @@ interface SettingsData {
 interface NewsSettings { feeds: string[]; default: string[]; custom: boolean }
 
 interface AlertEvents { kev: boolean; critical: boolean; overdue: boolean; eol: boolean; silent_hours: number; paused: boolean; digest: boolean }
-interface AlertField { env: string; secret: boolean; source: "env" | "ui" | null; value: string | null }
+interface AlertField { env: string; secret: boolean; source: "env" | "suite" | "ui" | null; set: boolean; value: string | null }
 interface AlertsData {
   destinations: { webhook: boolean; ntfy: boolean; pushover: boolean; email: boolean }; events: AlertEvents; silent_choices: number[];
   fields: Record<string, AlertField>;
@@ -212,7 +212,8 @@ function DestinationForm({ fields, defs, onSaved }: { fields: Record<string, Ale
   const initial = () => Object.fromEntries(defs.map(([k]) => [k, fields[k].secret ? "" : fields[k].value ?? ""]));
   const [draft, setDraft] = useState<Record<string, string>>(initial);
   const [busy, setBusy] = useState(false);
-  const editable = defs.filter(([k]) => fields[k].source !== "env");
+  const locked = (f: AlertField) => f.source === "env" || f.source === "suite";
+  const editable = defs.filter(([k]) => !locked(fields[k]));
   const submit = async (body: Record<string, string>, done: string) => {
     if (!Object.keys(body).length) return toast("Nothing changed.");
     setBusy(true);
@@ -228,16 +229,17 @@ function DestinationForm({ fields, defs, onSaved }: { fields: Record<string, Ale
       <div className="form-grid">
         {defs.map(([k, label, ph]) => {
           const f = fields[k];
-          const hint = f.source === "env" ? <>Set in <code>.env</code> as <code>{f.env}</code>, so it can't be changed here.</>
+          const hint = f.source === "suite" ? (f.set ? "Set in SWSuite Settings > Keys." : "Not set. Add it in SWSuite Settings > Keys.")
+            : f.source === "env" ? <>Set in <code>.env</code> as <code>{f.env}</code>, so it can't be changed here.</>
             : f.secret && f.source === "ui" ? "Saved. Type a new value to replace it." : undefined;
           return (
             <Field key={k} label={label} hint={hint}>
               {k === "smtp_starttls"
-                ? <select value={draft[k]} disabled={f.source === "env"} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}>
+                ? <select value={draft[k]} disabled={locked(f)} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}>
                     <option value="true">On</option><option value="false">Off</option></select>
                 : <input type={f.secret ? "password" : "text"} autoComplete={f.secret ? "new-password" : "off"} spellCheck={false}
-                    disabled={f.source === "env"} value={f.source === "env" && f.secret ? "" : draft[k]}
-                    placeholder={f.secret && f.source ? "••••••••" : ph}
+                    disabled={locked(f)} value={locked(f) && f.secret ? "" : draft[k]}
+                    placeholder={f.secret && f.set ? "••••••••" : ph}
                     onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />}
             </Field>
           );
@@ -347,7 +349,8 @@ function System({ s }: { s: SettingsData }) {
     <div className="grid two">
       <section className="card">
         <h2>Server configuration</h2>
-        <p className="small muted">Set with environment variables on the server (see <code>.env.example</code>). Secrets are never shown here.</p>
+        <p className="small muted">Set with environment variables on the server (see <code>.env.example</code>). Secrets are never shown here.
+          {IN_SUITE && <> The GitHub token and NVD key are set in SWSuite Settings &gt; Keys.</>}</p>
         <KV rows={[
           ["GITHUB_TOKEN", yes(s.github_token_configured)],
           ["NVD_API_KEY", yes(s.nvd_api_key_configured)],
