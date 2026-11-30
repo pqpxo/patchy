@@ -131,6 +131,7 @@ All settings are environment variables in `.env`. See [.env.example](.env.exampl
 | `OSV_ENABLED` / `KEV_ENABLED` / `NVD_ENABLED` | `true` / `true` / `false` | Source switches (defaults; Settings can override) |
 | `NVD_CPE_ENABLED` / `EPSS_ENABLED` / `EOL_ENABLED` / `DEPENDABOT_ENABLED` | `true` | New in 1.1. Dependabot also needs `GITHUB_TOKEN` with "Dependabot alerts: read" |
 | `NVD_API_KEY` | empty | Optional, raises the NVD rate limit (speeds up product matching a lot) |
+| `SWSUITE_KEYS_FILE` | `/run/swsuite/secrets.json` | SWSuite's shared keys. When its folder is mounted, `GITHUB_TOKEN`, `NVD_API_KEY` and the ntfy, Pushover and SMTP secrets come from there (set in the suite's Settings > Keys) and those alert fields are locked here |
 | `NVD_CPE_MAX_PER_REFRESH` | `100` | Cap on NVD product lookups per refresh |
 | `FEED_REFRESH_HOURS` | `24` | Default schedule for every source (end-of-life defaults to weekly). `0` = manual only. Settings overrides it per source |
 | `FEED_STALE_HOURS` | `72` | After this, results are flagged stale |

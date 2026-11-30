@@ -2,6 +2,8 @@
 import os
 import re
 
+from . import suite_keys
+
 
 def _bool(name: str, default: bool) -> bool:
     return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
@@ -30,9 +32,9 @@ class Settings:
         # every page loads them so Patchy takes the suite's colours and day/night. Empty = off.
         suite = os.getenv("SUITE_ASSETS_PATH", "").strip().rstrip("/")
         self.suite_assets_path = suite if re.fullmatch(r"(/[A-Za-z0-9_-]+)+", suite) else ""
-        # Secrets: never returned by the API, never logged.
-        self.github_token = os.getenv("GITHUB_TOKEN", "").strip()
-        self.nvd_api_key = os.getenv("NVD_API_KEY", "").strip()
+        # Secrets: never returned by the API, never logged. SWSuite's shared keys win (see the properties).
+        self._github_token = os.getenv("GITHUB_TOKEN", "").strip()
+        self._nvd_api_key = os.getenv("NVD_API_KEY", "").strip()
         # Feeds
         self.osv_enabled = _bool("OSV_ENABLED", True)
         self.kev_enabled = _bool("KEV_ENABLED", True)
@@ -69,6 +71,15 @@ class Settings:
         # Alerts: destinations are read by app/alerts.py (from .env or Settings > Alerts).
         # Agent
         self.agent_max_report_bytes = _int("AGENT_MAX_REPORT_BYTES", 32 * 1024 * 1024)
+
+    # Read on each use, so a key changed in SWSuite's Settings applies without a restart.
+    @property
+    def github_token(self) -> str:
+        return suite_keys.get("GITHUB_TOKEN") or self._github_token
+
+    @property
+    def nvd_api_key(self) -> str:
+        return suite_keys.get("NVD_API_KEY") or self._nvd_api_key
 
 
 settings = Settings()

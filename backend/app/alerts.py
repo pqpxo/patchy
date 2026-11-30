@@ -19,7 +19,7 @@ import httpx
 from sqlalchemy import and_, case, false, func, or_, select
 from sqlalchemy.orm import Session
 
-from . import deadlines
+from . import deadlines, suite_keys
 from .db import utcnow
 from .models import Advisory, Agent, AlertSent, AppSetting, Component, Finding, Host, Repository
 
@@ -47,6 +47,17 @@ FIELDS = {
     "smtp_from": ("SMTP_FROM", False, ""),
     "email_to": ("ALERT_EMAIL_TO", False, ""),
 }
+# Set once in SWSuite's Settings > Keys when Patchy runs inside it; they win over .env and Settings here.
+SUITE = {"ntfy_token": "NTFY_TOKEN", "pushover_token": "PUSHOVER_TOKEN", "pushover_user": "PUSHOVER_USER",
+         "smtp_password": "SMTP_PASSWORD"}
+
+
+def _suite(k: str) -> str:
+    return suite_keys.get(SUITE[k]) if k in SUITE else ""
+
+
+def _suite_managed(k: str) -> bool:
+    return k in SUITE and suite_keys.managed()
 
 
 @dataclass
@@ -78,7 +89,8 @@ def _saved(db: Session) -> dict:
 def values(db: Session) -> dict[str, str]:
     """Destination settings in effect: .env first, then what was saved in Settings, then the default."""
     saved = _saved(db)
-    return {k: os.getenv(var, "").strip() or saved.get(k) or default for k, (var, _, default) in FIELDS.items()}
+    return {k: _suite(k) or os.getenv(var, "").strip() or saved.get(k) or default
+            for k, (var, _, default) in FIELDS.items()}
 
 
 def fields(db: Session) -> dict[str, dict]:
@@ -87,14 +99,17 @@ def fields(db: Session) -> dict[str, dict]:
     out = {}
     for k, (var, secret, default) in FIELDS.items():
         env = os.getenv(var, "").strip()
-        value = env or saved.get(k) or ""
-        out[k] = {"env": var, "secret": secret, "source": "env" if env else "ui" if saved.get(k) else None,
+        value = _suite(k) or env or saved.get(k) or ""
+        source = "suite" if _suite_managed(k) else "env" if env else "ui" if saved.get(k) else None
+        out[k] = {"env": var, "secret": secret, "source": source, "set": bool(value),
                   "value": None if secret else (value or default)}
     return out
 
 
 def save_destinations(db: Session, changes: dict[str, str | None]) -> None:
     """Empty or None removes a saved value. Fields set in .env can't be changed here."""
+    if suite := [k for k in changes if _suite_managed(k)]:
+        raise ValueError(f"Set in SWSuite Settings > Keys, so it can't be changed here: {', '.join(suite)}")
     locked = [k for k in changes if os.getenv(FIELDS[k][0], "").strip()]
     if locked:
         raise ValueError(f"Set in .env, so it can't be changed here: {', '.join(FIELDS[k][0] for k in locked)}")

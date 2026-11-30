@@ -127,7 +127,7 @@ def test_destinations_set_from_settings(auth_client, db, monkeypatch):
     r = put({"pushover_token": "abc123", "pushover_user": "u1", "smtp_host": "mail.lan", "smtp_password": "pw-secret"})
     assert r.status_code == 200 and r.json()["destinations"]["pushover"] is True
     f = r.json()["fields"]
-    assert f["pushover_token"] == {"env": "PUSHOVER_TOKEN", "secret": True, "source": "ui", "value": None}
+    assert f["pushover_token"] == {"env": "PUSHOVER_TOKEN", "secret": True, "source": "ui", "set": True, "value": None}
     assert f["smtp_host"]["value"] == "mail.lan" and f["smtp_port"]["value"] == "587"
     assert alerts.values(db)["smtp_password"] == "pw-secret"
     for leak in ("abc123", "pw-secret"):
@@ -140,7 +140,8 @@ def test_destinations_set_from_settings(auth_client, db, monkeypatch):
     assert put({"pushover_token": ""}).json()["destinations"]["pushover"] is False  # empty removes
 
     monkeypatch.setenv("SMTP_HOST", "env-mail.lan")  # .env wins and is locked
-    assert alerts.fields(db)["smtp_host"] == {"env": "SMTP_HOST", "secret": False, "source": "env", "value": "env-mail.lan"}
+    assert alerts.fields(db)["smtp_host"] == {"env": "SMTP_HOST", "secret": False, "source": "env", "set": True,
+                                              "value": "env-mail.lan"}
     r = put({"smtp_host": "other.lan"})
     assert r.status_code == 409 and "SMTP_HOST" in r.json()["detail"]
 
